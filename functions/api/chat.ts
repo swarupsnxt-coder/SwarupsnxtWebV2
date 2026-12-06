@@ -14,19 +14,24 @@ interface Env {
 }
 
 interface ChatRequest {
-  messages?: { role?: string; content?: string }[];
-  turnstileToken?: string;
-  session?: string;
+  messages?: unknown;
+  turnstileToken?: unknown;
+  session?: unknown;
 }
 
 export const MAX_MESSAGE_CHARS = 500;
 export const MAX_HISTORY_MESSAGES = 8;
 export const MAX_MESSAGES_PER_SESSION = 20;
+// Ignore anything older than this many raw entries, so an oversized array can't burn CPU.
+const MAX_RAW_MESSAGES = 50;
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
   });
 
 const fallback = (reason: string, extra: Record<string, unknown> = {}) =>
@@ -52,18 +57,22 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
 
   let body: ChatRequest;
   try {
-    body = await request.json() as ChatRequest;
+    const parsed: unknown = await request.json();
+    if (!isRecord(parsed)) return json({ error: 'invalid_request' }, 400);
+    body = parsed as ChatRequest;
   } catch {
     return json({ error: 'invalid_request' }, 400);
   }
 
   // Keep only well-formed user/assistant turns, capped in length and count.
-  const history: ChatMessage[] = (Array.isArray(body.messages) ? body.messages : [])
-    .filter(m => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
-    .map(m => ({ role: m.role as 'user' | 'assistant', content: m.content!.trim().slice(0, MAX_MESSAGE_CHARS) }))
+  const rawMessages: unknown[] = Array.isArray(body.messages) ? body.messages.slice(-MAX_RAW_MESSAGES) : [];
+  const history: ChatMessage[] = rawMessages
+    .filter((m): m is { role: 'user' | 'assistant'; content: string } =>
+      isRecord(m) && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && !!m.content.trim())
+    .map(m => ({ role: m.role, content: m.content.trim().slice(0, MAX_MESSAGE_CHARS) }))
     .slice(-MAX_HISTORY_MESSAGES);
 
-  const last = body.messages?.[body.messages.length - 1];
+  const last = rawMessages[rawMessages.length - 1] as { content?: unknown } | null | undefined;
   if (!history.length || history[history.length - 1].role !== 'user' || typeof last?.content !== 'string') {
     return json({ error: 'invalid_request' }, 400);
   }
@@ -72,11 +81,13 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   }
 
   // Session: reuse a valid signed session, otherwise require a fresh Turnstile token.
-  let session = body.session ? await verifySession(body.session, env.SESSION_SECRET) : null;
+  let session = typeof body.session === 'string' ? await verifySession(body.session, env.SESSION_SECRET) : null;
   if (!session) {
-    if (!body.turnstileToken) return fallback('verification_required', { needsVerification: true });
+    if (typeof body.turnstileToken !== 'string' || !body.turnstileToken) {
+      return fallback('verification_required', { needsVerification: true });
+    }
     try {
-      const ok = await verifyTurnstile(body.turnstileToken, env.TURNSTILE_SECRET_KEY, request.headers.get('CF-Connecting-IP'));
+      const ok = await verifyTurnstile(body.turnstileToken, env.TURNSTILE_SECRET_KEY, request, 'chat');
       if (!ok) return fallback('verification_failed', { needsVerification: true });
     } catch (err) {
       console.error('Turnstile verification error:', err);

@@ -82,7 +82,7 @@ const LeadForm: React.FC<LeadFormProps> = ({ onPrivacyClick, initialProduct = ''
 
     setStatus('sending');
     try {
-      const turnstileToken = await getTurnstileToken(widgetHostRef.current, widgetIdRef);
+      const turnstileToken = await getTurnstileToken(widgetHostRef.current, widgetIdRef, 'lead');
       const res = await fetch('/api/lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -12,6 +12,9 @@ export interface ZohoEnv {
 
 const ACCOUNTS_URL = 'https://accounts.zoho.in';
 const DEFAULT_API_DOMAIN = 'https://www.zohoapis.in';
+// Zoho's API domains per data centre. The access token is only ever sent to one of these.
+const ZOHO_API_DOMAIN = /^https:\/\/www\.zohoapis\.(com|eu|in|com\.au|jp|ca|sa|com\.cn|uk)$/;
+const TIMEOUT_MS = 10000;
 
 export const isZohoConfigured = (env: ZohoEnv) =>
   Boolean(env.ZOHO_CLIENT_ID && env.ZOHO_CLIENT_SECRET && env.ZOHO_REFRESH_TOKEN);
@@ -29,11 +32,11 @@ async function getAccessToken(env: ZohoEnv): Promise<{ token: string; apiDomain:
     client_secret: env.ZOHO_CLIENT_SECRET!,
     grant_type: 'refresh_token',
   });
-  const res = await fetch(`${ACCOUNTS_URL}/oauth/v2/token`, { method: 'POST', body: params });
+  const res = await fetch(`${ACCOUNTS_URL}/oauth/v2/token`, { method: 'POST', body: params, signal: AbortSignal.timeout(TIMEOUT_MS) });
   const data = await res.json() as { access_token?: string; api_domain?: string; expires_in?: number; error?: string };
   if (!res.ok || !data.access_token) throw new Error(`Zoho token refresh failed: ${data.error ?? res.status}`);
 
-  const apiDomain = data.api_domain?.startsWith('https://www.zohoapis.') ? data.api_domain : DEFAULT_API_DOMAIN;
+  const apiDomain = data.api_domain && ZOHO_API_DOMAIN.test(data.api_domain) ? data.api_domain : DEFAULT_API_DOMAIN;
   const ttlMs = (data.expires_in ?? 3600) * 1000;
   cached = { token: data.access_token, apiDomain, exp: Date.now() + ttlMs - 5 * 60 * 1000 };
   return cached;
@@ -69,6 +72,7 @@ export async function createLead(env: ZohoEnv, lead: LeadInput): Promise<string>
     method: 'POST',
     headers: { Authorization: `Zoho-oauthtoken ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ data: [record] }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (res.status === 401) cached = null; // token revoked or expired early; next request refreshes
 
