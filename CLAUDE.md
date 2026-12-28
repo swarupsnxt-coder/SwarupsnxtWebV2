@@ -102,6 +102,8 @@ file wins.
 npm install
 npm run dev      # local dev server
 npm run build    # production build (must pass before finishing any task)
+npm run check    # quality gate: typecheck + build + scripts/check-dist.mjs (before every commit)
+npm run lighthouse -- <url> [/path/ ...] [--out=file.md]   # mobile scores, slow (about 40 s a page)
 ```
 Pages Functions can be tested locally with `npx wrangler pages dev`.
 
@@ -153,7 +155,12 @@ Pages Functions can be tested locally with `npx wrangler pages dev`.
     third-party logos.
 16. Prerender safety: every new component must render on the server without window/document.
     After any change, `npm run build` must still produce full HTML for every route.
-17. Quality gate: `npm run check` must pass before every commit (set up in Phase R1).
+17. Quality gate: `npm run check` must pass before every commit. It runs the type check, the build
+    and `scripts/check-dist.mjs` (one h1, title, description and canonical per page; image alt and
+    size; no GIF, video or YouTube iframe; internal links and anchors resolve; no secret names).
+    For rule 13, serve the full build (`npx wrangler@4 pages dev dist`, not `pages:dev`, which
+    skips pre-rendering), run `npm run lighthouse` with nothing else busy, and compare with
+    `docs/redesign/baseline.md`.
 18. npm blocks package install scripts on this machine. When an install warns that
     scripts were blocked, list them and ask me. Never allow all scripts.
 19. Use the `wrangler` CLI; do not migrate to the `cf` CLI unless I ask.

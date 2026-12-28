@@ -12,6 +12,7 @@ Prerequisite: Node.js 20+
 npm install
 npm run dev      # http://localhost:3000
 npm run build    # production build into dist/ (includes pre-rendering + structured data)
+npm run check    # type check, build and site checks; run before every commit
 ```
 
 No API keys are needed to run the site. The chat assistant (Cloudflare Workers AI) needs a one-time dashboard setup and runs locally with `npm run pages:dev` — see [SETUP-AI.md](SETUP-AI.md).
