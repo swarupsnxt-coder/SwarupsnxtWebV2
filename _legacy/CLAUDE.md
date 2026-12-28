@@ -135,3 +135,25 @@ Pages Functions can be tested locally with `npx wrangler pages dev`.
     official docs. Model IDs and free-tier limits change; do not rely on memory.
 12. Do NOT use Google Gemini, `@google/genai`, or AI Studio anywhere (frontend, functions,
     or scripts).
+
+## Redesign rules (added Dec 2026)
+13. Performance budget: the site currently scores 99 Performance / 96 Accessibility /
+    100 Best Practices / 100 SEO on PageSpeed mobile. No change may drop any page below
+    95 / 96 / 100 / 100 on mobile. Measure before and after every visual change.
+14. Media: no GIFs and no self-hosted video. Video = YouTube only, always through a
+    click-to-load facade (thumbnail first, player iframe from youtube-nocookie.com only
+    after click). Never autoplay, never a background video. Motion = CSS/SVG first,
+    Lottie or a small animation library only when CSS can't do it, loaded only where used.
+    Everything respects prefers-reduced-motion.
+15. Images: Unsplash/Pexels, owner-supplied, or AI-generated only. AVIF/WebP with explicit
+    width/height; lazy below the fold. No stock photos presented as our team. No
+    third-party logos.
+16. Prerender safety: every new component must render on the server without window/document.
+    After any change, `npm run build` must still produce full HTML for every route.
+17. Quality gate: `npm run check` must pass before every commit (set up in Phase R1).
+18. npm blocks package install scripts on this machine. When an install warns that
+    scripts were blocked, list them and ask me. Never allow all scripts.
+19. Use the `wrangler` CLI; do not migrate to the `cf` CLI unless I ask.
+20. Start each phase in plan mode and wait for my approval. End each phase with: what
+    changed, files touched, screenshots (360/768/1280, light and dark), Lighthouse
+    before/after, TODOs for me.
