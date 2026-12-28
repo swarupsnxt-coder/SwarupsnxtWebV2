@@ -13,7 +13,7 @@ interface Env extends ZohoEnv {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
   });
 
 const fallback = (reason: string) => json({ fallback: true, reason, showContact: true });
@@ -26,7 +26,11 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
 
   let body: Record<string, unknown>;
   try {
-    body = await request.json() as Record<string, unknown>;
+    const parsed: unknown = await request.json();
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return json({ error: 'invalid_request' }, 400);
+    }
+    body = parsed as Record<string, unknown>;
   } catch {
     return json({ error: 'invalid_request' }, 400);
   }
@@ -39,7 +43,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
 
   if (typeof body.turnstileToken !== 'string' || !body.turnstileToken) return fallback('verification_required');
   try {
-    const ok = await verifyTurnstile(body.turnstileToken, env.TURNSTILE_SECRET_KEY, request.headers.get('CF-Connecting-IP'));
+    const ok = await verifyTurnstile(body.turnstileToken, env.TURNSTILE_SECRET_KEY, request, 'lead');
     if (!ok) return fallback('verification_failed');
   } catch (err) {
     console.error('Turnstile verification error:', err);

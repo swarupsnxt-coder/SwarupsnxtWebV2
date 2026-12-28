@@ -1,5 +1,6 @@
 // Browser-side Cloudflare Turnstile helpers, shared by the chat demo and the lead form.
 // Only call these from event handlers or effects (they touch window/document).
+import type { TurnstileAction } from '../lib/turnstile';
 
 declare global {
   interface Window {
@@ -42,7 +43,12 @@ export const removeTurnstile = (widgetIdRef: WidgetRef) => {
 };
 
 // Runs the Turnstile widget in `host` (usually invisible; shows a checkbox only if needed) and returns a token.
-export const getTurnstileToken = async (host: HTMLElement | null, widgetIdRef: WidgetRef): Promise<string> => {
+// `action` must match what the server expects for that endpoint (lib/turnstile.ts).
+export const getTurnstileToken = async (
+  host: HTMLElement | null,
+  widgetIdRef: WidgetRef,
+  action: TurnstileAction,
+): Promise<string> => {
   await loadTurnstile();
   if (!window.turnstile || !host) throw new Error('Turnstile unavailable');
   removeTurnstile(widgetIdRef);
@@ -51,6 +57,7 @@ export const getTurnstileToken = async (host: HTMLElement | null, widgetIdRef: W
     const timer = setTimeout(() => reject(new Error('Verification timed out')), 30000);
     widgetIdRef.current = window.turnstile!.render(host, {
       sitekey: TURNSTILE_SITE_KEY,
+      action,
       appearance: 'interaction-only',
       size: 'flexible',
       callback: (token: string) => { clearTimeout(timer); resolve(token); },

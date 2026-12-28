@@ -53,7 +53,7 @@ const PhoneDemo: React.FC = () => {
 
   useEffect(() => () => removeTurnstile(widgetIdRef), []);
 
-  const getTurnstileToken = () => runTurnstile(widgetHostRef.current, widgetIdRef);
+  const getTurnstileToken = () => runTurnstile(widgetHostRef.current, widgetIdRef, 'chat');
 
   const firstQuestion = messages.find(m => m.role === 'user')?.content;
   const whatsappText = firstQuestion

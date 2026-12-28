@@ -69,6 +69,9 @@ file wins.
     checked against official sources (rule 11); update `dateModified` when a guide changes.
   Adding a page: add its content entry, add it to `routes` in `entry-server.tsx` if it's a new
   kind (and a sanity check in `scripts/prerender.mjs`), then list it in `public/llms.txt`.
+- Security headers (CSP, frame blocking, HSTS, ...) for static pages live in `public/_headers`.
+  Adding a third-party script, font, image host, embed or API? Add its origin to the CSP there
+  first, or the browser blocks it. Functions set their own headers (`_headers` doesn't apply).
 - SEO files in `public/`: `robots.txt`, `llms.txt`, `og-image-v3.png`, icons.
   The link-preview image (1200x630) is named in `index.html` (og/twitter tags) and
   `entry-server.tsx`. When it changes, give it a new filename (`og-image-v4.png`, ...) and update
