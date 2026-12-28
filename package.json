@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && vite build --ssr entry-server.tsx --outDir .ssr && node scripts/prerender.mjs",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run build && node scripts/check-dist.mjs",
+    "lighthouse": "npx --yes -p lighthouse@13.9.1 node scripts/lighthouse.mjs",
     "preview": "vite preview",
     "pages:dev": "vite build && npx --yes wrangler@4 pages dev dist --ai=AI"
   },
